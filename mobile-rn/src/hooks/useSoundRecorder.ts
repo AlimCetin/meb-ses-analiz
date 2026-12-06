@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  RecordingPresets,
-  requestRecordingPermissionsAsync,
-  setAudioModeAsync,
-  useAudioRecorder,
-} from "expo-audio";
+import { MebAudio, requestMicrophonePermission } from "../native/mebAudio";
 
 const MAX_RECORDING_MS = 4500;
 
@@ -12,8 +7,12 @@ export interface UseSoundRecorderOptions {
   onAutoStop?: (uri: string) => void;
 }
 
+/**
+ * Bare React Native yerli 16 kHz mono PCM WAV kayıt hook'u.
+ * Android AudioRecord (UNPROCESSED/VOICE_RECOGNITION) kullandığı için r, n, m gibi
+ * yumuşak sesler gürültü filtresi tarafından silinmez.
+ */
 export function useSoundRecorder(options?: UseSoundRecorderOptions) {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [isRecording, setIsRecording] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [recorderError, setRecorderError] = useState<string | null>(null);
@@ -31,13 +30,9 @@ export function useSoundRecorder(options?: UseSoundRecorderOptions) {
   const stopRecording = useCallback(async (): Promise<string | null> => {
     clearTimer();
     try {
-      await recorder.stop();
+      const uri = await MebAudio.stopRecording();
       setIsRecording(false);
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-      });
-      return recorder.uri ?? null;
+      return uri;
     } catch (err) {
       setIsRecording(false);
       setRecorderError(
@@ -45,28 +40,22 @@ export function useSoundRecorder(options?: UseSoundRecorderOptions) {
       );
       return null;
     }
-  }, [clearTimer, recorder]);
+  }, [clearTimer]);
 
   const startRecording = useCallback(async (): Promise<boolean> => {
     setRecorderError(null);
     try {
-      const permission = await requestRecordingPermissionsAsync();
-      if (!permission.granted) {
+      const granted = await requestMicrophonePermission();
+      if (!granted) {
         setPermissionDenied(true);
         return false;
       }
       setPermissionDenied(false);
 
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
-
-      await recorder.prepareToRecordAsync();
-      recorder.record();
+      await MebAudio.startRecording();
       setIsRecording(true);
 
-      // 1. sınıf çocukları mikrofonu açık unutmasın diye 4.5 sn sonra otomatik durdur
+      // 1. sınıf çocukları kaydı açık unutmasın diye 4.5 sn sonra otomatik durdur
       clearTimer();
       autoStopTimer.current = setTimeout(async () => {
         const uri = await stopRecording();
@@ -83,11 +72,12 @@ export function useSoundRecorder(options?: UseSoundRecorderOptions) {
       );
       return false;
     }
-  }, [clearTimer, recorder, stopRecording]);
+  }, [clearTimer, stopRecording]);
 
   useEffect(() => {
     return () => {
       clearTimer();
+      void MebAudio.stopRecording().catch(() => {});
     };
   }, [clearTimer]);
 

@@ -3,15 +3,14 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
   analyzeAudioRecording,
   fetchCurriculum,
@@ -24,23 +23,22 @@ import {
   type MebLetter,
   type StudentProgress,
 } from "./src/api/speechApi";
+import { DEFAULT_API_URL, DEFAULT_APP_API_KEY } from "./src/config";
 import { DEFAULT_MEB_GROUPS } from "./src/data/mebCurriculum";
 import { useSamplePlayer } from "./src/hooks/useSamplePlayer";
 import { useSoundRecorder } from "./src/hooks/useSoundRecorder";
+import { MebAudio } from "./src/native/mebAudio";
 
-const INITIAL_API_URL =
-  process.env.EXPO_PUBLIC_API_URL ||
-  "https://meb-ses-analiz.alim-cetin37.workers.dev";
-const INITIAL_APP_KEY = process.env.EXPO_PUBLIC_APP_API_KEY || "";
-const STUDENT_ID_STORAGE_KEY = "@meb_ses_analiz_student_id";
+const STUDENT_ID_KEY = "meb_student_id";
+const API_URL_KEY = "meb_api_url";
 
 function generateAnonymousStudentId(): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `rn_${Date.now().toString(36)}_${rand}`;
 }
 
-export default function App() {
-  const [apiUrl, setApiUrl] = useState(INITIAL_API_URL);
+function MainScreen() {
+  const [apiUrl, setApiUrl] = useState(DEFAULT_API_URL);
   const [showSettings, setShowSettings] = useState(false);
   const [serverBadge, setServerBadge] = useState("Sunucu kontrol ediliyor...");
   const [geminiConfigured, setGeminiConfigured] = useState(false);
@@ -61,21 +59,29 @@ export default function App() {
 
   const { isPlayingSample, playSample } = useSamplePlayer();
 
-  // Cihaza özel anonim öğrenci kimliği (KVKK uyumlu)
+  // Cihaza özel anonim öğrenci kimliği ve kayıtlı Worker URL'sini yükle
   useEffect(() => {
-    async function loadOrCreateStudentId() {
+    async function bootstrapStorage() {
       try {
-        let existing = await AsyncStorage.getItem(STUDENT_ID_STORAGE_KEY);
-        if (!existing) {
-          existing = generateAnonymousStudentId();
-          await AsyncStorage.setItem(STUDENT_ID_STORAGE_KEY, existing);
+        const [savedStudentId, savedUrl] = await Promise.all([
+          MebAudio.getStorageItem(STUDENT_ID_KEY),
+          MebAudio.getStorageItem(API_URL_KEY),
+        ]);
+        if (savedUrl && savedUrl.trim().startsWith("http")) {
+          setApiUrl(savedUrl.trim());
         }
-        setStudentId(existing);
+        if (savedStudentId) {
+          setStudentId(savedStudentId);
+        } else {
+          const fresh = generateAnonymousStudentId();
+          await MebAudio.setStorageItem(STUDENT_ID_KEY, fresh);
+          setStudentId(fresh);
+        }
       } catch {
         setStudentId(generateAnonymousStudentId());
       }
     }
-    void loadOrCreateStudentId();
+    void bootstrapStorage();
   }, []);
 
   const currentGroup = groups[selectedGroupIndex] ?? groups[0];
@@ -101,7 +107,7 @@ export default function App() {
     async (url: string, sid: string | null) => {
       if (!sid) return;
       try {
-        const data = await fetchStudentProgress(url, sid, INITIAL_APP_KEY);
+        const data = await fetchStudentProgress(url, sid, DEFAULT_APP_API_KEY);
         setProgress(data);
       } catch {
         // Çevrimdışıysa sessizce geç
@@ -146,7 +152,7 @@ export default function App() {
       try {
         const analysis = await analyzeAudioRecording({
           apiBaseUrl: apiUrl,
-          appApiKey: INITIAL_APP_KEY,
+          appApiKey: DEFAULT_APP_API_KEY,
           studentId: studentId ?? undefined,
           audioUri,
           target: activeTarget,
@@ -200,12 +206,20 @@ export default function App() {
     if (isRecording || isAnalyzing) return;
     void playSample({
       apiBaseUrl: apiUrl,
-      appApiKey: INITIAL_APP_KEY,
+      appApiKey: DEFAULT_APP_API_KEY,
       geminiConfigured,
       letter: currentLetter,
       target: activeTarget,
       mode,
     });
+  };
+
+  const handleSaveApiUrl = async () => {
+    const trimmed = apiUrl.trim();
+    if (trimmed) {
+      await MebAudio.setStorageItem(API_URL_KEY, trimmed).catch(() => {});
+      await syncWithServer(trimmed, studentId);
+    }
   };
 
   const handleResetProgress = () => {
@@ -220,7 +234,7 @@ export default function App() {
           style: "destructive",
           onPress: async () => {
             try {
-              await resetStudentProgressApi(apiUrl, studentId, INITIAL_APP_KEY);
+              await resetStudentProgressApi(apiUrl, studentId, DEFAULT_APP_API_KEY);
               await refreshProgress(apiUrl, studentId);
             } catch {
               setErrorMsg("İlerleme sıfırlanırken hata oluştu.");
@@ -270,11 +284,13 @@ export default function App() {
 
   const masteredCount = progress?.masteredLetters ?? 0;
   const totalLettersCount = progress?.totalLetters ?? 29;
-  const overallPercent = Math.round((masteredCount / Math.max(1, totalLettersCount)) * 100);
+  const overallPercent = Math.round(
+    (masteredCount / Math.max(1, totalLettersCount)) * 100,
+  );
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar style="dark" />
+      <StatusBar barStyle="dark-content" />
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
@@ -326,9 +342,9 @@ export default function App() {
             <View style={styles.settingsActions}>
               <Pressable
                 style={[styles.smallPrimaryBtn, styles.flexOne]}
-                onPress={() => void syncWithServer(apiUrl, studentId)}
+                onPress={() => void handleSaveApiUrl()}
               >
-                <Text style={styles.smallPrimaryBtnText}>Bağlantıyı Test Et</Text>
+                <Text style={styles.smallPrimaryBtnText}>Kaydet ve Test Et</Text>
               </Pressable>
               <Pressable
                 style={styles.smallDangerBtn}
@@ -600,6 +616,14 @@ export default function App() {
   );
 }
 
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <MainScreen />
+    </SafeAreaProvider>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f4f7fb" },
   container: { padding: 18, paddingBottom: 40 },
@@ -651,6 +675,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     fontSize: 14,
     backgroundColor: "#f8fafc",
+    color: "#0f172a",
   },
   settingsActions: { flexDirection: "row", gap: 8, marginTop: 10 },
   flexOne: { flex: 1 },

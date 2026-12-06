@@ -1,6 +1,6 @@
-# MEB 1. Sınıf Ses Analizi (React Native + Cloudflare Workers + D1 + TTS)
+# MEB 1. Sınıf Ses Analizi (Bare React Native + Cloudflare Workers + D1 + TTS)
 
-Yeni MEB müfredatına (**Türkiye Yüzyılı Maarif Modeli — 1. Sınıf İlk Okuma Yazma: A-N-E-T-İ-L...**) uygun, 1. sınıf çocuklarının çıkardığı **tekil harf seslerini**, **heceleri** ve **kelimeleri** analiz eden, **örnek ses dinleten (TTS)**, **Cloudflare D1 ile öğrenci ilerlemesini kaydeden** ve **GitHub Actions üzerinden otomatik Android APK üreten** uçtan uca proje.
+Yeni MEB müfredatına (**Türkiye Yüzyılı Maarif Modeli — 1. Sınıf İlk Okuma Yazma: A-N-E-T-İ-L...**) uygun, 1. sınıf çocuklarının çıkardığı **tekil harf seslerini**, **heceleri** ve **kelimeleri** analiz eden, **örnek ses dinleten (TTS)**, **Cloudflare D1 ile öğrenci ilerlemesini kaydeden** ve **GitHub Actions üzerinden doğrudan Gradle ile Bare React Native Android APK üreten** uçtan uca proje.
 
 * **Canlı Cloudflare Worker Adresi:** `https://meb-ses-analiz.alim-cetin37.workers.dev` *(Tarayıcıdan açıp mikrofonla doğrudan test edebilirsiniz)*
 * **Cloudflare D1 Veritabanı:** `meb-ses-analiz-db` (Bölge: `EEUR` — Doğu Avrupa)
@@ -16,7 +16,7 @@ Yeni MEB müfredatına (**Türkiye Yüzyılı Maarif Modeli — 1. Sınıf İlk 
 | **2. Hece & Kelime** (`an, na, anne, at...`) | **Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo`)** | Hızlı ve yüksek doğruluklu Türkçe transkripsiyon + çocuk sesi uzatma toleranslı skorlama; belirsiz durumda otomatik **Gemini Audio** doğrulaması | Günde **10.000 Neuron** (~214 dk / günde ~6.400 adet 2 sn deneme) |
 | **3. Örnek Ses Dinletme (TTS)** | **Gemini Flash TTS + Cloudflare Edge Cache** *(yedek: `expo-speech` / Tarayıcı Türkçe TTS)* | 1. sınıf öğretmen tonunda saf harf/hece sesi üretir, 7 gün Edge önbellekte tutar; çevrimdışında cihaz içi Türkçe TTS devreye girer | Edge Cache ile tekrarlarda 0 maliyet |
 | **4. Öğrenci İlerleme Kaydı** | **Cloudflare D1** | Anonim `studentId` ile her harf/hece/kelime için en iyi skor, kazanılan yıldızlar ve 5 MEB grup ilerleme yüzdesi (ses kaydı saklanmaz) | Günde 5 milyon okuma / 100 bin yazma |
-| **5. Otomatik Android APK** | **GitHub Actions** (`.github/workflows/build-android-apk.yml`) | `mobile-rn/` değiştiğinde veya elle tetiklendiğinde Expo Prebuild + Gradle ile doğrudan telefona kurulabilen `.apk` dosyası üretir | GitHub Actions ücretsiz dakika |
+| **5. Otomatik Android APK** | **GitHub Actions** (`.github/workflows/build-android-apk.yml`) | `mobile-rn/` değiştiğinde veya elle tetiklendiğinde **Bare React Native + Gradle** ile doğrudan telefona kurulabilen `.apk` dosyası üretir (Expo bağımlılığı yoktur) | GitHub Actions ücretsiz dakika |
 
 ---
 
@@ -43,13 +43,16 @@ meb-ses-analiz/
 │   │   └── demoPage.ts         # Tarayıcıdan mikrofonla canlı test arayüzü (GET /)
 │   └── test/
 │       └── worker.spec.ts      # @cloudflare/vitest-plugin (workerd) testleri (15 test)
-└── mobile-rn/                  # React Native (Expo + expo-audio + expo-speech) Mobil Uygulama
-    ├── app.json                # Android package (com.mebsesanaliz.app), mikrofon izinleri
+└── mobile-rn/                  # Bare React Native CLI (0.88.1 — Expo'suz) Mobil Uygulama
+    ├── android/                # Native Android Gradle + Kotlin MebAudioModule (16kHz PCM WAV + MediaPlayer + TTS tr-TR)
+    ├── ios/                    # Native iOS Xcode + Swift MebAudioModule (AVAudioRecorder + AVPlayer + AVSpeechSynthesizer)
     ├── App.tsx                 # Çocuk dostu MEB 5 Grup harf/hece/kelime, TTS, yıldızlı D1 ilerleme ekranı
     └── src/
-        ├── api/speechApi.ts    # Worker REST & multipart istemcisi
-        ├── hooks/useSoundRecorder.ts # expo-audio kayıt hook'u (4.5 sn otomatik durdurma)
-        ├── hooks/useSamplePlayer.ts  # Gemini TTS + çevrimdışı expo-speech oynatıcı
+        ├── config.ts           # Varsayılan canlı Cloudflare Worker adresi
+        ├── native/mebAudio.ts  # Native MebAudio köprüsü ve Android mikrofon izni
+        ├── api/speechApi.ts    # Worker REST & multipart WAV istemcisi
+        ├── hooks/useSoundRecorder.ts # Yerli 16kHz WAV kayıt hook'u (4.5 sn otomatik durdurma)
+        ├── hooks/useSamplePlayer.ts  # Gemini TTS + çevrimdışı Android/iOS Türkçe TTS oynatıcı
         └── data/mebCurriculum.ts     # Çevrimdışı başlangıç MEB müfredat verisi
 ```
 
@@ -95,11 +98,12 @@ npm test
 npm run dev                             # http://localhost:8787
 ```
 
-### Mobil (`mobile-rn/`)
+### Mobil (`mobile-rn/` — Bare React Native CLI)
 ```powershell
 cd mobile-rn
 npm install
-npx expo start
+npm run typecheck
+npm run android   # Android emülatör veya USB bağlı telefonda çalıştırır
 ```
 
 ---

@@ -19,7 +19,7 @@ on:
 
 jobs:
   build-android-apk:
-    name: React Native (Expo) Android APK Derle
+    name: Bare React Native Android APK Derle
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -47,7 +47,6 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
           echo "$SDK_DIR/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
-          ls -la "$SDK_DIR"
           if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
@@ -59,26 +58,23 @@ jobs:
         working-directory: mobile-rn
         run: npm ci --no-audit --no-fund
 
+      - name: Worker URL yapılandırmasını yaz
+        working-directory: mobile-rn
+        env:
+          API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://meb-ses-analiz.alim-cetin37.workers.dev' }}
+          APP_API_KEY: ${{ secrets.EXPO_PUBLIC_APP_API_KEY || '' }}
+        run: node scripts/write-config.mjs
+
       - name: TypeScript kontrolü
         working-directory: mobile-rn
         run: npm run typecheck
 
-      - name: Expo Android projesini üret (prebuild)
-        working-directory: mobile-rn
-        env:
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://meb-ses-analiz.alim-cetin37.workers.dev' }}
-          EXPO_PUBLIC_APP_API_KEY: ${{ secrets.EXPO_PUBLIC_APP_API_KEY || '' }}
-        run: |
-          npx expo prebuild --platform android --non-interactive --clean
-          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
-
-      - name: Android APK derle
+      - name: Android APK derle (Bare RN Gradle)
         working-directory: mobile-rn/android
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://meb-ses-analiz.alim-cetin37.workers.dev' }}
-          EXPO_PUBLIC_APP_API_KEY: ${{ secrets.EXPO_PUBLIC_APP_API_KEY || '' }}
           ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a,armeabi-v7a"
         run: |
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod +x gradlew
           if [ "${{ inputs.build_type || 'release' }}" = "debug" ]; then
             ./gradlew assembleDebug --no-daemon
@@ -96,7 +92,7 @@ jobs:
             exit 1
           fi
           mkdir -p ../../release-apk
-          OUT_NAME="meb-ses-analiz-${{ inputs.build_type || 'release' }}-${{ github.run_number }}.apk"
+          OUT_NAME="meb-ses-analiz-bare-${{ inputs.build_type || 'release' }}-${{ github.run_number }}.apk"
           cp "$APK_PATH" "../../release-apk/$OUT_NAME"
           echo "apk_file=release-apk/$OUT_NAME" >> "$GITHUB_OUTPUT"
           ls -lh "../../release-apk/$OUT_NAME"

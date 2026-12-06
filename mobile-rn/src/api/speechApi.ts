@@ -85,16 +85,6 @@ export interface HealthResponse {
   authEnabled: boolean;
 }
 
-function guessAudioMeta(uri: string): { name: string; type: string } {
-  const clean = uri.split("?")[0].toLowerCase();
-  if (clean.endsWith(".wav")) return { name: "kayit.wav", type: "audio/wav" };
-  if (clean.endsWith(".mp3")) return { name: "kayit.mp3", type: "audio/mpeg" };
-  if (clean.endsWith(".webm")) return { name: "kayit.webm", type: "audio/webm" };
-  if (clean.endsWith(".ogg")) return { name: "kayit.ogg", type: "audio/ogg" };
-  if (clean.endsWith(".aac")) return { name: "kayit.aac", type: "audio/aac" };
-  return { name: "kayit.m4a", type: "audio/mp4" };
-}
-
 function cleanBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
@@ -169,13 +159,12 @@ export async function analyzeAudioRecording(options: {
   engine?: EnginePreference;
 }): Promise<AnalysisResult> {
   const { apiBaseUrl, appApiKey, studentId, audioUri, target, mode, engine = "auto" } = options;
-  const meta = guessAudioMeta(audioUri);
 
   const formData = new FormData();
   formData.append("audio", {
     uri: audioUri,
-    name: meta.name,
-    type: meta.type,
+    name: "kayit.wav",
+    type: "audio/wav",
   } as unknown as Blob);
   formData.append("target", target);
   formData.append("mode", mode);
