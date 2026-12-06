@@ -1,0 +1,39 @@
+name: Worker CI
+
+on:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "worker/**"
+      - ".github/workflows/worker-ci.yml"
+  pull_request:
+    paths:
+      - "worker/**"
+
+jobs:
+  test-worker:
+    name: TypeScript & Workerd Testleri
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: worker/package.json
+
+      - name: Bağımlılıkları kur
+        working-directory: worker
+        run: npm install --no-audit --no-fund
+
+      - name: Tip kontrolü
+        working-directory: worker
+        run: npm run typecheck
+
+      - name: Workers runtime testleri
+        working-directory: worker
+        run: npm test

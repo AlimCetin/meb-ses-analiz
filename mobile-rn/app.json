@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "MEB Ses Analizi",
+    "slug": "meb-ses-analiz",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.mebsesanaliz.app",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Harf ve hece seslerini dinleyip doğruluk analizi yapabilmek için mikrofon izni gereklidir."
+      }
+    },
+    "android": {
+      "package": "com.mebsesanaliz.app",
+      "versionCode": 1,
+      "permissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Harf ve hece seslerini dinleyip doğruluk analizi yapabilmek için mikrofon izni gereklidir."
+        }
+      ]
+    ]
+  }
+}

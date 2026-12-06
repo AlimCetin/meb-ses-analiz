@@ -1,0 +1,100 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "mobile-rn/**"
+      - ".github/workflows/build-android-apk.yml"
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Derleme tipi (release = optimize ve hafif APK, debug = hızlı test APK)"
+        required: true
+        default: "release"
+        type: choice
+        options:
+          - release
+          - debug
+
+jobs:
+  build-android-apk:
+    name: React Native (Expo) Android APK Derle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mobile-rn/package.json
+
+      - name: Java 17 (Temurin) kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Android SDK hazırla
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle önbelleği
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Mobil bağımlılıkları kur ve Expo sürümlerini hizala
+        working-directory: mobile-rn
+        run: |
+          npm install --no-audit --no-fund
+          npx expo install --fix
+
+      - name: TypeScript kontrolü
+        working-directory: mobile-rn
+        run: npm run typecheck
+
+      - name: Expo Android projesini üret (prebuild)
+        working-directory: mobile-rn
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://meb-ses-analiz.alim-cetin37.workers.dev' }}
+          EXPO_PUBLIC_APP_API_KEY: ${{ secrets.EXPO_PUBLIC_APP_API_KEY || '' }}
+        run: npx expo prebuild --platform android --non-interactive --clean
+
+      - name: Android APK derle
+        working-directory: mobile-rn/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://meb-ses-analiz.alim-cetin37.workers.dev' }}
+          EXPO_PUBLIC_APP_API_KEY: ${{ secrets.EXPO_PUBLIC_APP_API_KEY || '' }}
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a,armeabi-v7a"
+        run: |
+          chmod +x gradlew
+          if [ "${{ inputs.build_type || 'release' }}" = "debug" ]; then
+            ./gradlew assembleDebug --no-daemon
+          else
+            ./gradlew assembleRelease --no-daemon
+          fi
+
+      - name: APK dosyasını bul ve isimlendir
+        id: locate_apk
+        working-directory: mobile-rn/android
+        run: |
+          APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "APK dosyası bulunamadı!" >&2
+            exit 1
+          fi
+          mkdir -p ../../release-apk
+          OUT_NAME="meb-ses-analiz-${{ inputs.build_type || 'release' }}-${{ github.run_number }}.apk"
+          cp "$APK_PATH" "../../release-apk/$OUT_NAME"
+          echo "apk_file=release-apk/$OUT_NAME" >> "$GITHUB_OUTPUT"
+          ls -lh "../../release-apk/$OUT_NAME"
+
+      - name: APK'yı GitHub Actions Artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: meb-ses-analiz-android-apk
+          path: ${{ steps.locate_apk.outputs.apk_file }}
+          retention-days: 30

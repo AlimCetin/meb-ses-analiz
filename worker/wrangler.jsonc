@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "meb-ses-analiz",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "meb-ses-analiz-db",
+      "database_id": "43e78aa9-92e1-4fee-baf6-9b16c0e66d4f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Google AI Studio ücretsiz Flash ses analiz modeli
+    "GEMINI_MODEL": "gemini-flash-latest",
+    // Google AI Studio ücretsiz örnek ses dinletme (TTS) modeli
+    "GEMINI_TTS_MODEL": "gemini-3.8-flash-lite-tts",
+    "GEMINI_TTS_VOICE": "Kore",
+    // Hece ve kelime analizinde kullanılan Cloudflare Workers AI modeli
+    "WHISPER_MODEL": "@cf/openai/whisper-large-v3-turbo",
+    // Geliştirme ve mobil istemci için CORS izni
+    "ALLOWED_ORIGIN": "*"
+  }
+}

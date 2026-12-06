@@ -1,0 +1,12 @@
+# Yerel geliştirme için bu dosyayı `.dev.vars` olarak kopyalayın.
+# DİKKAT: `.dev.vars` dosyası git'e eklenmez (.gitignore içindedir).
+# Canlı (production) ortam için:
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put APP_API_KEY
+
+# Google AI Studio'dan ücretsiz alacağınız API anahtarı (https://aistudio.google.com/apikey)
+GEMINI_API_KEY=BURAYA_GEMINI_API_KEY_YAZIN
+
+# İsteğe bağlı: Mobil uygulamanız ile backend arasında basit koruma anahtarı
+# Boş bırakırsanız kimlik doğrulama zorunlu olmaz (yerel test için kolaylık).
+APP_API_KEY=
