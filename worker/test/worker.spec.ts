@@ -279,6 +279,54 @@ describe("Cloudflare Worker HTTP Uç Noktaları", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("POST /api/analyze tek hece (ör. 'ar', 'an', 'am') modunda Gemini anahtarı varsa doğrudan Gemini Audio kullanır", async () => {
+    const softNasalWav = createTestWav(0.5, 0.01); // yumuşak /m/, /n/, /r/ düşük genlikli sinyal
+    const aiSpy = vi.spyOn(env.AI, "run");
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    isCorrect: true,
+                    score: 91,
+                    heard: "ar",
+                    usedLetterNameInsteadOfSound: false,
+                    feedbackChild: "Harika! 'ar' hecesini çok net söyledin!",
+                    feedbackTeacher: "Kısa 'ar' hecesinde /r/ sesi akustik olarak doğru algılandı.",
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+
+    const req = createAnalyzeRequest({
+      audioBytes: softNasalWav,
+      target: "ar",
+      mode: "syllable",
+    });
+
+    const ctx = createExecutionContext();
+    const res = await worker.fetch(
+      req,
+      { ...env, GEMINI_API_KEY: "test-gemini-api-key-123456" },
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnalysisResult;
+    expect(body.engine).toBe("gemini-audio");
+    expect(body.isCorrect).toBe(true);
+    expect(body.score).toBe(91);
+    expect(aiSpy).not.toHaveBeenCalled();
+  });
+
   it("POST /api/analyze kelime modunda Workers AI Whisper kullanır ve yüksek eşleşmede Gemini çağırmaz", async () => {
     const voiceWav = createTestWav(0.9, 0.3);
     const runSpy = vi.spyOn(env.AI, "run").mockResolvedValue({ text: "Anne." });

@@ -47,13 +47,22 @@ function buildMebPhonicsPrompt(target: string, mode: AnalysisMode): string {
         ? letter.forbiddenLetterNames.map((n) => `"${n}"`).join(", ")
         : "yok";
 
+    const nasalLiquidNote =
+      normalized === "n"
+        ? " /n/ (dil ucu üst diş arkasında, burundan 'nnn') ile /m/ (dudaklar kapalı 'mmm') ayrımına akustik olarak özellikle dikkat et."
+        : normalized === "m"
+          ? " /m/ (dudaklar kapalı, boğuk burun uğultusu 'mmm') ile /n/ ('nnn') ayrımına akustik olarak özellikle dikkat et."
+          : normalized === "r"
+            ? " Türkçede 6-7 yaş çocukları /r/ sesini tam titretmek yerine tek dokunuşlu yumuşak /ɾ/ çıkarabilir; belirgin /l/ veya /y/ demedikçe yumuşak /r/ sesini doğru kabul et."
+            : "";
+
     const categoryNote =
       letter?.category === "plosive"
         ? "Bu bir patlamalı/kısa ünsüzdür. 6-7 yaş çocuğun ağzından çıkışta çok hafif kısa bir nefes/ünlü sızması doğal olabilir; belirgin biçimde harf adını (ör. 'te', 'ke', 'be', 'pe') söylemedikçe sert cezalandırma yapma."
         : letter?.category === "special"
           ? "Yumuşak g (ğ) tek başına belirgin ses çıkarmaz; çocuk sesi uzatarak veya örnek kelime içinde ('dağ' -> 'daa') gösteriyorsa olumlu değerlendir, 'yumuşak ge' diyorsa harf adını söylediğini belirt."
           : letter?.category === "continuant"
-            ? "Bu ses uzatılabilen bir ünsüzdür. Çocuk harfin adını (ör. 'ne', 'le', 'se', 'me') değil, saf sesi (/nnn/, /lll/, /sss/, /mmm/) çıkarmalıdır."
+            ? `Bu ses uzatılabilen bir ünsüzdür. Çocuk harfin adını (ör. 'ne', 'le', 're', 'me', 'se') değil, saf sesi (/nnn/, /lll/, /rrr/, /mmm/, /sss/) çıkarmalıdır.${nasalLiquidNote}`
             : "Bu bir sesli harftir; çocuğun sesi kısa ya da uzatarak net biçimde çıkarması yeterlidir.";
 
     return [
@@ -77,18 +86,24 @@ function buildMebPhonicsPrompt(target: string, mode: AnalysisMode): string {
     ].join("\n");
   }
 
-  const modeLabel = mode === "syllable" ? "Hece Okuma" : "Kelime Okuma";
+  const modeLabel = mode === "syllable" ? "Tek Hece Okuma (Kısa Akustik Analiz)" : "Kelime Okuma";
+  const syllableFocus =
+    mode === "syllable"
+      ? "ÖNEMLİ HECE KURALI: Bu çok kısa bir tek hecedir (ör. 'ar, ra, an, na, am, ma, er, en, em'). Kaydın en başındaki ve en sonundaki yumuşak ünsüzleri (özellikle r, n, m, l, f, s, h) dikkatle dinle; r/l, n/m, a/e gibi yakın ses ayrımlarına akustik olarak odaklan ve çocuğun sesleri hafifçe uzatmasını (ör. 'aaarrr', 'aaannn', 'mmmaaa') doğru kabul et."
+      : "";
+
   return [
     "Sen Türkiye'deki yeni MEB 1. sınıf İlk Okuma Yazma (Ses Esaslı) müfredatında uzman bir değerlendiricisin.",
     "",
     `HEDEF MOD: ${modeLabel}`,
     `HEDEF METİN: "${normalized}"`,
+    ...(syllableFocus ? ["", syllableFocus] : []),
     "",
     "DEĞERLENDİRME KURALLARI:",
-    "1. 6-7 yaş çocuğunun sesini akustik olarak dinle. Çocuk heceleyerek veya sesleri hafifçe uzatarak doğru okuyorsa (ör. 'aaaan-ne' -> 'anne') bunu doğru kabul et ve yüksek puan ver (80-100).",
-    "2. Sessizlik veya tamamen farklı bir kelime varsa score: 0-30 ve isCorrect: false ver.",
-    "3. Tek bir harfi yuttuysa veya karıştırdıysa (ör. 'lale' yerine 'nale') 45-70 arası ver ve hangi sese dikkat etmesi gerektiğini çocuğa yumuşak bir dille anlat.",
-    "4. usedLetterNameInsteadOfSound alanını hece/kelime modunda yalnızca çocuk kelimeyi okumak yerine harf adlarını saydıysa true yap, aksi halde false yap.",
+    "1. 6-7 yaş çocuğunun sesini akustik olarak dinle. Çocuk heceleyerek veya sesleri hafifçe uzatarak doğru okuyorsa (ör. 'aaaan-ne' -> 'anne' veya 'aaannn' -> 'an') bunu doğru kabul et ve yüksek puan ver (80-100).",
+    "2. Sessizlik veya tamamen farklı bir hece/kelime varsa score: 0-30 ve isCorrect: false ver.",
+    "3. Tek bir harfi yuttuysa veya karıştırdıysa (ör. 'an' yerine 'am', 'ar' yerine 'al', 'lale' yerine 'nale') 45-70 arası ver ve hangi sese dikkat etmesi gerektiğini çocuğa yumuşak bir dille anlat.",
+    "4. usedLetterNameInsteadOfSound alanını hece/kelime modunda yalnızca çocuk heceyi/kelimeyi okumak yerine harf adlarını saydıysa true yap, aksi halde false yap.",
     "5. feedbackChild: 1. sınıf çocuğuna uygun, motive edici, en fazla 1-2 kısa Türkçe cümle.",
     "6. feedbackTeacher: Öğretmen/veli için 1 cümlelik kısa gözlem.",
     "7. heard: Duyduğun gerçek Türkçe telaffuzu yaz.",

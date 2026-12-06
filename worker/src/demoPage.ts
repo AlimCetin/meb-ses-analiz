@@ -440,7 +440,16 @@ export function renderDemoHtml(): string {
     $("micBtn").onclick = async () => {
       if (!isRecording) {
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // ÖNEMLİ: noiseSuppression ve autoGainControl kapatılır; aksi halde tarayıcı
+          // /mmm/, /nnn/, /rrr/, /sss/, /fff/ gibi sürekli ünsüzleri "arka plan gürültüsü" sanıp siler!
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          });
           audioChunks = [];
           mediaRecorder = new MediaRecorder(stream);
           mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };

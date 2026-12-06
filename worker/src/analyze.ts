@@ -17,8 +17,9 @@ export interface AnalyzeParams {
   enginePreference: EnginePreference;
 }
 
-const MIN_SPEECH_DURATION_SEC = 0.14;
-const MIN_SPEECH_RMS = 0.004;
+const MIN_SPEECH_DURATION_SEC = 0.12;
+// Yumuşak burun/sürtünmeli ünsüzler (m, n, r, f, h) düşük RMS üretebildiği için eşik hassas tutulur
+const MIN_SPEECH_RMS = 0.0018;
 
 /**
  * 1. Sınıf MEB Hibrit Ses Analiz Orkestratörü:
@@ -70,10 +71,12 @@ export async function analyzeChildSpeech(params: AnalyzeParams): Promise<Analysi
 
   const hasGeminiKey = Boolean(params.geminiApiKey && params.geminiApiKey.trim().length > 10);
 
-  // 2) Kullanıcı açıkça Gemini seçtiyse veya tekil harf modundaysak
+  // 2) Tekil harf sesleri VE kısa tek heceler (ar, an, am, ra, na, ma...) doğrudan akustik analiz için Gemini Audio'ya gider.
+  // Çok heceli kelimeler ('word') ise hızlı ve yüksek kotalı Workers AI Whisper ile başlar, belirsizse Gemini ile doğrulanır.
   const shouldUseGeminiPrimary =
     params.enginePreference === "gemini" ||
-    (params.enginePreference === "auto" && params.mode === "letter");
+    (params.enginePreference === "auto" &&
+      (params.mode === "letter" || params.mode === "syllable"));
 
   if (shouldUseGeminiPrimary && hasGeminiKey) {
     const geminiResult = await evaluateWithGeminiAudio({

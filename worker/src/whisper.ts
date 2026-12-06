@@ -227,12 +227,13 @@ export async function evaluateWithWhisper(
     });
     rawText = typeof response?.text === "string" ? response.text : "";
   } else {
+    // vad_filter: false -> r, n, m, l, f, h gibi yumuşak ünsüzler ve 2 harfli kısa heceler kırpılmasın
     const response = await ai.run("@cf/openai/whisper-large-v3-turbo", {
       audio: base64Audio,
       task: "transcribe",
       language: "tr",
       initial_prompt: initialPrompt,
-      vad_filter: true,
+      vad_filter: false,
     });
     rawText = typeof response?.text === "string" ? response.text : "";
   }
